@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SCF Attendance Weekly Report</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-hover: #26354d;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; padding: 16px; }
+    .container { max-width: 1040px; margin: 0 auto; }
+
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 22px; padding-bottom: 12px; border-bottom: 1px solid var(--border);
+      flex-wrap: wrap; gap: 10px;
+    }
+    header h1 { font-size: 1.35rem; font-weight: 700; }
+
+    button {
+      cursor: pointer; border: none; border-radius: 8px; padding: 9px 14px;
+      font-size: 0.88rem; font-weight: 600; transition: 0.15s;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+    .btn-secondary:hover { background: var(--card-hover); }
+    .btn-success { background: var(--success); color: #052e16; }
+    .btn-danger { background: rgba(239, 68, 68, 0.18); color: #fecaca; border: 1px solid var(--danger); }
+    .btn-sm { padding: 6px 10px; font-size: 0.78rem; }
+
+    .badge {
+      display: inline-block; padding: 3px 9px; border-radius: 99px;
+      font-size: 0.75rem; font-weight: 600; background: var(--border); color: var(--text);
+    }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-bottom: 18px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 14px; }
+
+    .box {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px;
+    }
+    .box label { display: block; font-weight: 600; margin-bottom: 6px; font-size: 0.86rem; }
+    .box small { display: block; color: var(--muted); font-size: 0.75rem; margin-top: 4px; }
+
+    input[type="text"], select, textarea {
+      width: 100%; background: #0f172a; color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px;
+      font-size: 0.88rem; resize: vertical;
+    }
+    input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); border-color: transparent; }
+
+    .notice {
+      background: rgba(245, 158, 11, 0.14); border: 1px solid var(--warning);
+      color: #fde68a; border-radius: 8px; padding: 10px 12px; font-size: 0.84rem;
+      margin-bottom: 14px;
+    }
+    .notice.hidden { display: none; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; }
+
+    .report-log-item {
+      background: #0f172a; border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 12px; margin-bottom: 10px;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+    }
+    .report-log-meta { font-size: 0.8rem; color: var(--muted); margin-top: 3px; }
+    .tag-skip { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+    .tag-ok { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
+
+    pre {
+      background: #0f172a; border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px; font-family: ui-monospace, monospace; font-size: 0.83rem;
+      white-space: pre-wrap; max-height: 420px; overflow-y: auto; margin-top: 8px;
+    }
+
+    .output-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72);
+      display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 100;
+    }
+    .modal-backdrop.hidden { display: none; }
+    .modal {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      width: 100%; max-width: 600px; max-height: 90vh; overflow-y: auto; padding: 20px;
+    }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>SCF Attendance Weekly Report</h1>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <span id="memberCountBadge" class="badge">TOTAL MEMBERS: 0</span>
+        <span id="reportCountBadge" class="badge">REPORTS: 0</span>
+        <button class="btn-secondary btn-sm" onclick="openMemberModal()">Update Member List</button>
+        <button class="btn-danger btn-sm" onclick="clearAllReports()">Reset Week</button>
+      </div>
+    </header>
+
+    <div id="ruleNotice" class="notice hidden"></div>
+
+    <section class="box" style="margin-bottom:18px;">
+      <h2 style="font-size:1rem; margin-bottom:12px;">Post Report</h2>
+      <div class="grid-3">
+        <div>
+          <label for="reportType">Report Type</label>
+          <select id="reportType">
+            <option value="Training">Training</option>
+            <option value="Roadblock">Roadblock</option>
+            <option value="Checkpoint">Checkpoint</option>
+            <option value="Patrol">Patrol</option>
+          </select>
+        </div>
+        <div>
+          <label for="leaderName">Leader Name (Required)</label>
+          <input type="text" id="leaderName" placeholder="e.g. COMRADE MERLIN" />
+        </div>
+        <div>
+          <label for="coLeaderName">Co-Leader Name (Optional)</label>
+          <input type="text" id="coLeaderName" placeholder="Optional" />
+        </div>
+      </div>
+
+      <div style="margin-bottom:12px;">
+        <label for="reportNotes">Label / Tag (Optional)</label>
+        <input type="text" id="reportNotes" placeholder="e.g. CP5 Echo or Team v Team" />
+      </div>
+
+      <div>
+        <label for="reportText">Paste Report Text</label>
+        <textarea id="reportText" rows="8" placeholder="Paste the full report here. Date and names are read automatically from the report."></textarea>
+        <small>Date is read from the report. Duplicates inside one report count once. Only 1 Checkpoint counts per day (duplicate same-day Checkpoints skip extra leads & duplicate attendance).</small>
+      </div>
+
+      <div style="display:flex; gap:10px; margin-top:12px; flex-wrap:wrap;">
+        <button class="btn-primary" onclick="postReport()">Post & Tally Report</button>
+        <button class="btn-secondary" onclick="clearForm()">Clear Form</button>
+      </div>
+    </section>
+
+    <div class="grid-2">
+      <section class="box">
+        <div class="output-header" style="margin-bottom:10px;">
+          <h2 style="font-size:1rem;">Weekly Attendance & Leadership</h2>
+          <button class="btn-secondary btn-sm" onclick="exportBackupJson()">Export JSON</button>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Member</th>
+                <th>Rank</th>
+                <th>Attendance</th>
+                <th>Leads</th>
+                <th>Co-Leads</th>
+              </tr>
+            </thead>
+            <tbody id="summaryTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="box">
+        <h2 style="font-size:1rem; margin-bottom:10px;">Posted Reports Log</h2>
+        <div id="reportsLog"></div>
+      </section>
+    </div>
+
+    <section class="box output-box">
+      <div class="output-header">
+        <strong>Copy-Paste Weekly Report</strong>
+        <button class="btn-success btn-sm" onclick="copyWeeklyReport()">Copy Weekly Report</button>
+      </div>
+      <pre id="weeklyReportOutput"></pre>
+    </section>
+  </div>
+
+  <div id="memberModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <h2 style="margin-bottom:10px;">Update Member List</h2>
+      <p style="color:var(--muted); font-size:0.84rem; margin-bottom:12px;">
+        Optional: used to assign Rank 9 / 8 / 7 in the weekly table. Unlisted names still count under OTHERS.
+      </p>
+      <div class="box" style="margin-bottom:10px;">
+        <label>Rank 9</label>
+        <textarea id="memR9" rows="3"></textarea>
+      </div>
+      <div class="box" style="margin-bottom:10px;">
+        <label>Rank 8</label>
+        <textarea id="memR8" rows="3"></textarea>
+      </div>
+      <div class="box">
+        <label>Rank 7</label>
+        <textarea id="memR7" rows="3"></textarea>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-secondary" onclick="closeMemberModal()">Cancel</button>
+        <button class="btn-primary" onclick="saveMemberList()">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const REPORTS_KEY = 'scf_weekly_reports_v1';
+    const MEMBERS_KEY = 'scf_weekly_members_v1';
+    const ROSTER_FILE_URL = './roster.txt';
+
+    const MONTHS = {
+      JAN: '01', FEB: '02', MAR: '03', APR: '04', MAY: '05', JUN: '06',
+      JUL: '07', AUG: '08', SEP: '09', OCT: '10', NOV: '11', DEC: '12'
+    };
+
+    const IGNORE_LINES = [
+      /^#\s*/i,
+      /^DATE\s*:/i,
+      /^DUTY LOCATION/i,
+      /^CARRIER DRIVERS/i,
+      /^CARRIES DRIVERS/i,
+      /^\[L\.B\d+\]/i,
+      /^ATTENDED/i,
+      /^OBSERVATION/i,
+      /^SUPERVISOR/i,
+      /^C\.P STATUS/i,
+      /^SPECIAL COMBAT FORCE/i,
+      /\[LEADER/i,
+      /\[CO~LEADER/i,
+      /#\s*SCF\s*(CO\s*)?LEADER/i,
+      /^\{TRAINING TYPE\}/i,
+      /^RANK\s*[789]$/i,
+      /^\*\*\s*RANK\s*[789]\s*\*\*$/i,
+      /^\*\*\s*SQUAD UNIT/i,
+      /^OTHERS$/i,
+      /^\*\*\s*OTHERS\s*\*\*$/i,
+      /^#\s*OTHERS$/i,
+      /^\[[A-Z]+\]$/
+    ];
+
+    let reports = [];
+    let members = { 9: [], 8: [], 7: [] };
+
+    function normalizeName(str) {
+      return String(str || '')
+        .replace(/<@!?\d+>/g, '')
+        .replace(/[\u200B-\u200F\uFEFF]/g, '')
+        .replace(/^(\*+|•+|\-+|\.+|\d+[\.\)\-])\s*/, '')
+        .replace(/[^a-zA-Z0-9\s\-']/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toUpperCase();
+    }
+
+    function extractDateFromReport(text) {
+      const src = String(text || '');
+
+      // 1. ISO YYYY-MM-DD
+      const iso = src.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+      if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+
+      // 2. DD / MM / YYYY, DD:MM:YYYY, DD-MM-YYYY
+      const numeric = src.match(/\b(\d{1,2})\s*[\/:\-]\s*(\d{1,2})\s*[\/:\-]\s*(\d{4})\b/);
+      if (numeric) {
+        const dd = numeric[1].padStart(2, '0');
+        const mm = numeric[2].padStart(2, '0');
+        return `${numeric[3]}-${mm}-${dd}`;
+      }
+
+      // 3. Ordinal month format e.g. 31ST DEC 2026
+      const named = src.match(/\b(\d{1,2})(?:ST|ND|RD|TH)?\s+(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*\s+(\d{4})\b/i);
+      if (named) {
+        const dd = named[1].padStart(2, '0');
+        const mm = MONTHS[named[2].slice(0, 3).toUpperCase()];
+        if (mm) return `${named[3]}-${mm}-${dd}`;
+      }
+
+      // Fallback to today's date if omitted in the report
+      return new Date().toISOString().slice(0, 10);
+    }
+
+    function parseMemberText(text) {
+      const parsed = { 9: [], 8: [], 7: [] };
+      let rank = null;
+      text.split(/\r?\n/).forEach(raw => {
+        const line = raw.trim();
+        if (!line) return;
+        if (/RANK\s*9/i.test(line)) { rank = 9; return; }
+        if (/RANK\s*8/i.test(line)) { rank = 8; return; }
+        if (/RANK\s*7/i.test(line)) { rank = 7; return; }
+        if (rank) {
+          const clean = normalizeName(line);
+          if (clean && !parsed[rank].includes(clean)) parsed[rank].push(clean);
+        }
+      });
+      return parsed;
+    }
+
+    function getRank(name) {
+      if (members[9].includes(name)) return 9;
+      if (members[8].includes(name)) return 8;
+      if (members[7].includes(name)) return 7;
+      return 'OTHERS';
+    }
+
+    function extractNamesFromReport(text) {
+      const found = new Set();
+      const lines = String(text || '').split(/\r?\n/);
+
+      for (const raw of lines) {
+        const trimmed = raw.trim();
+        if (!trimmed) continue;
+        if (IGNORE_LINES.some(re => re.test(trimmed))) continue;
+
+        const looksLikeEntry = /^(\*+|•+|\-+|\.+|\d+[\.\)\-])\s*/.test(trimmed) || trimmed.split(/\s+/).length <= 4;
+        if (!looksLikeEntry) continue;
+
+        const clean = normalizeName(trimmed);
+        if (clean && clean.length >= 2 && !/^(NONE|NA|N\/A)$/.test(clean)) {
+          found.add(clean);
+        }
+      }
+      return [...found];
+    }
+
+    function showNotice(msg) {
+      const el = document.getElementById('ruleNotice');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(showNotice._t);
+      showNotice._t = setTimeout(() => el.classList.add('hidden'), 5000);
+    }
+
+    function postReport() {
+      const type = document.getElementById('reportType').value;
+      const leader = normalizeName(document.getElementById('leaderName').value);
+      const coLeader = normalizeName(document.getElementById('coLeaderName').value);
+      const notes = document.getElementById('reportNotes').value.trim();
+      const rawText = document.getElementById('reportText').value;
+
+      if (!leader) {
+        showNotice('Leader name is required.');
+        return;
+      }
+
+      const date = extractDateFromReport(rawText);
+      const extracted = extractNamesFromReport(rawText);
+      const isDuplicateCheckpointDay =
+        type === 'Checkpoint' && reports.some(r => r.type === 'Checkpoint' && r.date === date);
+
+      const entry = {
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        type,
+        date,
+        leader,
+        coLeader: coLeader || '',
+        notes,
+        names: extracted,
+        checkpointSkipped: isDuplicateCheckpointDay
+      };
+
+      reports.push(entry);
+      saveState();
+      renderAll();
+
+      if (isDuplicateCheckpointDay) {
+        showNotice(`Checkpoint already logged for ${date}. Logged for record, but extra Lead/Co-Lead and duplicate same-day attendance were skipped.`);
+      }
+    }
+
+    function deleteReport(id) {
+      reports = reports.filter(r => r.id !== id);
+      saveState();
+      renderAll();
+    }
+
+    function clearAllReports() {
+      if (!reports.length) return;
+      reports = [];
+      saveState();
+      renderAll();
+    }
+
+    function clearForm() {
+      document.getElementById('leaderName').value = '';
+      document.getElementById('coLeaderName').value = '';
+      document.getElementById('reportNotes').value = '';
+      document.getElementById('reportText').value = '';
+    }
+
+    function computeStats() {
+      const map = new Map();
+      const ensure = (name) => {
+        if (!map.has(name)) {
+          map.set(name, { name, rank: getRank(name), attendance: 0, leads: 0, coLeads: 0 });
+        }
+        return map.get(name);
+      };
+
+      const checkpointDatesSeen = new Set();
+      const checkpointDayAttendees = new Map();
+
+      for (const r of reports) {
+        const isCp = r.type === 'Checkpoint';
+        const firstCpOfDay = isCp && !checkpointDatesSeen.has(r.date);
+        if (isCp) checkpointDatesSeen.add(r.date);
+
+        const countLeadership = !isCp || firstCpOfDay;
+        if (countLeadership) {
+          const lRow = ensure(r.leader);
+          lRow.leads += 1;
+          if (r.coLeader) {
+            const cRow = ensure(r.coLeader);
+            cRow.coLeads += 1;
+          }
+        }
+
+        const reportAttendees = new Set(r.names);
+        reportAttendees.add(r.leader);
+        if (r.coLeader) reportAttendees.add(r.coLeader);
+
+        if (isCp) {
+          let daySet = checkpointDayAttendees.get(r.date);
+          if (!daySet) {
+            daySet = new Set();
+            checkpointDayAttendees.set(r.date, daySet);
+          }
+          for (const name of reportAttendees) {
+            if (!daySet.has(name)) {
+              daySet.add(name);
+              ensure(name).attendance += 1;
+            }
+          }
+        } else {
+          for (const name of reportAttendees) {
+            ensure(name).attendance += 1;
+          }
+        }
+      }
+
+      return [...map.values()].sort((a, b) =>
+        b.attendance - a.attendance || (b.leads + b.coLeads) - (a.leads + a.coLeads) || a.name.localeCompare(b.name)
+      );
+    }
+
+    function renderAll() {
+      const totalMembers = members[9].length + members[8].length + members[7].length;
+      document.getElementById('memberCountBadge').textContent = `TOTAL MEMBERS: ${totalMembers}`;
+      document.getElementById('reportCountBadge').textContent = `REPORTS: ${reports.length}`;
+
+      const stats = computeStats();
+      const tbody = document.getElementById('summaryTableBody');
+      if (!stats.length) {
+        tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">No reports posted yet.</td></tr>';
+      } else {
+        tbody.innerHTML = stats.map(s => `
+          <tr>
+            <td><strong>${s.name}</strong></td>
+            <td>${s.rank === 'OTHERS' ? 'OTHERS' : `RANK ${s.rank}`}</td>
+            <td>${s.attendance}</td>
+            <td>${s.leads}</td>
+            <td>${s.coLeads}</td>
+          </tr>
+        `).join('');
+      }
+
+      const logEl = document.getElementById('reportsLog');
+      if (!reports.length) {
+        logEl.innerHTML = '<p style="color:var(--muted); font-size:0.85rem;">No reports logged yet.</p>';
+      } else {
+        logEl.innerHTML = [...reports].reverse().map(r => `
+          <div class="report-log-item">
+            <div>
+              <strong>${r.type}</strong> · ${r.date}${r.notes ? ` · ${r.notes}` : ''}
+              <span class="badge ${r.checkpointSkipped ? 'tag-skip' : 'tag-ok'}" style="margin-left:6px;">
+                ${r.checkpointSkipped ? 'Checkpoint Dup (Skipped)' : 'Counted'}
+              </span>
+              <div class="report-log-meta">
+                Leader: ${r.leader}${r.coLeader ? ` · Co-Leader: ${r.coLeader}` : ''} · Extracted: ${r.names.length}
+              </div>
+            </div>
+            <button class="btn-secondary btn-sm" onclick="deleteReport('${r.id}')">Remove</button>
+          </div>
+        `).join('');
+      }
+
+      const lines = [
+        '# SCF WEEKLY ATTENDANCE REPORT',
+        `Total Reports Logged: ${reports.length}`,
+        ''
+      ];
+      stats.forEach((s, i) => {
+        lines.push(`${i + 1}. ${s.name} — Att: ${s.attendance} | Lead: ${s.leads} | Co-Lead: ${s.coLeads}`);
+      });
+      document.getElementById('weeklyReportOutput').textContent = lines.join('\n');
+    }
+
+    function saveState() {
+      localStorage.setItem(REPORTS_KEY, JSON.stringify(reports));
+      localStorage.setItem(MEMBERS_KEY, JSON.stringify(members));
+    }
+
+    async function loadState() {
+      try {
+        const r = localStorage.getItem(REPORTS_KEY);
+        if (r) reports = JSON.parse(r);
+      } catch (e) {}
+
+      try {
+        const m = localStorage.getItem(MEMBERS_KEY);
+        if (m) members = JSON.parse(m);
+      } catch (e) {}
+
+      if (!(members[9].length || members[8].length || members[7].length)) {
+        try {
+          const res = await fetch(`${ROSTER_FILE_URL}?t=${Date.now()}`, { cache: 'no-store' });
+          if (res.ok) members = parseMemberText(await res.text());
+        } catch (e) {}
+      }
+    }
+
+    function openMemberModal() {
+      document.getElementById('memR9').value = members[9].join('\n');
+      document.getElementById('memR8').value = members[8].join('\n');
+      document.getElementById('memR7').value = members[7].join('\n');
+      document.getElementById('memberModal').classList.remove('hidden');
+    }
+
+    function closeMemberModal() {
+      document.getElementById('memberModal').classList.add('hidden');
+    }
+
+    function saveMemberList() {
+      const clean = (id) => [...new Set(document.getElementById(id).value.split('\n').map(normalizeName).filter(Boolean))];
+      members = { 9: clean('memR9'), 8: clean('memR8'), 7: clean('memR7') };
+      saveState();
+      closeMemberModal();
+      renderAll();
+    }
+
+    function copyWeeklyReport() {
+      const text = document.getElementById('weeklyReportOutput').textContent;
+      navigator.clipboard.writeText(text);
+    }
+
+    function exportBackupJson() {
+      const blob = new Blob([JSON.stringify({ reports, members }, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'scf-weekly-report.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    loadState().then(renderAll);
+  </script>
+</body>
+</html>
